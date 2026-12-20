@@ -1,0 +1,55 @@
+{
+  "name": "wechat-bridge-mcp",
+  "version": "0.1.0",
+  "description": "Zero-dependency WeChat ClawBot MCP server & AI Coding Agent plugin for proactive progress notifications (wechat_notify) and two-way remote approvals (wechat_ask).",
+  "type": "module",
+  "main": "./src/service.mjs",
+  "bin": {
+    "wechat-bridge-mcp": "./src/cli.mjs",
+    "trae-wechat-bridge": "./src/cli.mjs"
+  },
+  "files": [
+    "src/",
+    "assets/",
+    "rules/",
+    "skills/",
+    "plugin.json",
+    "mcp_config.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "mcp": "node ./src/mcp-server.mjs",
+    "login": "node ./src/cli.mjs login",
+    "status": "node ./src/cli.mjs status",
+    "test": "node --test ./test/*.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "wechat",
+    "weixin",
+    "clawbot",
+    "trae",
+    "antigravity",
+    "cursor",
+    "claude-code",
+    "notification"
+  ],
+  "author": {
+    "name": "limomx",
+    "url": "https://github.com/limomx"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/limomx/wechat-bridge-mcp.git"
+  },
+  "homepage": "https://github.com/limomx/wechat-bridge-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/limomx/wechat-bridge-mcp/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

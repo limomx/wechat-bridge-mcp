@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "wechat-bridge": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/src/mcp-server.mjs"],
+      "env": {
+        "WECHAT_BRIDGE_DIR": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}

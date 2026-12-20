@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "wechat-bridge",
+  "displayName": "WeChat Bridge",
+  "version": "0.1.0",
+  "description": "Send proactive WeChat task progress notifications and receive live two-way WeChat approvals via WeChat ClawBot.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check my WeChat ClawBot connection status and start QR binding if unbound",
+    "Send a WeChat notification summarizing the current task progress",
+    "Ask me on WeChat for confirmation before running high-risk operations"
+  ],
+  "author": {
+    "name": "limomx",
+    "url": "https://github.com/limomx"
+  },
+  "homepage": "https://github.com/limomx/wechat-bridge-mcp",
+  "repository": "https://github.com/limomx/wechat-bridge-mcp",
+  "license": "MIT",
+  "keywords": [
+    "wechat",
+    "weixin",
+    "clawbot",
+    "notification",
+    "approval",
+    "mcp"
+  ]
+}

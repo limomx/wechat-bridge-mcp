@@ -1,0 +1,21 @@
+# Node & packaging
+node_modules/
+*.tgz
+npm-debug.log*
+
+# Local credentials & runtime QR artifacts (never commit!)
+.trae-wechat-bridge/
+account.json
+sync.json
+*qrcode*.png
+*qrcode*.svg
+login-qr*
+
+# Local maintainer docs (keep local only, do not publish)
+PUBLISHING.md
+
+# OS & editor files
+.DS_Store
+*.log
+.env
+.env.*
