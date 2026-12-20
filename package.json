@@ -15,6 +15,11 @@
     "skills/",
     "plugin.json",
     "mcp_config.json",
+    ".mcp.json",
+    ".codex-plugin/",
+    ".codebuddy-plugin/",
+    ".qoder-plugin/",
+    "connector-meta.json",
     "README.md",
     "LICENSE"
   ],

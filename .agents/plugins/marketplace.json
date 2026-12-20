@@ -1,0 +1,21 @@
+{
+  "name": "wechat-bridge-mcp",
+  "interface": {
+    "displayName": "WeChat Bridge"
+  },
+  "plugins": [
+    {
+      "name": "wechat-bridge",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/limomx/wechat-bridge-mcp.git",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

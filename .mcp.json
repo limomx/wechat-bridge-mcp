@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "wechat-bridge": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "wechat-bridge-mcp", "mcp"]
+    }
+  }
+}

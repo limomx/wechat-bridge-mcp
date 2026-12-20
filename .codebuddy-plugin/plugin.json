@@ -1,0 +1,23 @@
+{
+  "name": "wechat-bridge",
+  "version": "0.1.0",
+  "description": "微信进度通知与远程确认桥接器：任务里程碑自动推送微信，高危操作在微信里拍板。",
+  "author": {
+    "name": "limomx",
+    "url": "https://github.com/limomx"
+  },
+  "homepage": "https://github.com/limomx/wechat-bridge-mcp",
+  "repository": "https://github.com/limomx/wechat-bridge-mcp",
+  "license": "MIT",
+  "keywords": [
+    "wechat",
+    "weixin",
+    "clawbot",
+    "notification",
+    "approval",
+    "mcp"
+  ],
+  "category": "开发工具",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

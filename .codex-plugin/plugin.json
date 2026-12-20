@@ -1,0 +1,41 @@
+{
+  "name": "wechat-bridge",
+  "version": "0.1.0",
+  "description": "Send proactive WeChat notifications when a coding task reaches a milestone, and receive live two-way WeChat approvals before high-risk operations.",
+  "author": {
+    "name": "limomx",
+    "url": "https://github.com/limomx"
+  },
+  "homepage": "https://github.com/limomx/wechat-bridge-mcp",
+  "repository": "https://github.com/limomx/wechat-bridge-mcp",
+  "license": "MIT",
+  "keywords": [
+    "wechat",
+    "weixin",
+    "clawbot",
+    "notification",
+    "approval",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "WeChat Bridge",
+    "shortDescription": "WeChat progress notifications and remote approvals",
+    "longDescription": "WeChat Bridge connects a coding agent to your own WeChat ClawBot. The agent can push a short progress or completion summary to WeChat at task milestones, and can block on wechat_ask so you approve high-risk steps from your phone. Credentials stay on this machine, and there is no relay server.",
+    "developerName": "limomx",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://github.com/limomx/wechat-bridge-mcp",
+    "privacyPolicyURL": "https://github.com/limomx/wechat-bridge-mcp#%E9%9A%90%E7%A7%81%E4%B8%8E%E5%AE%89%E5%85%A8%E8%AE%BE%E8%AE%A1",
+    "termsOfServiceURL": "https://github.com/limomx/wechat-bridge-mcp/blob/main/LICENSE",
+    "defaultPrompt": [
+      "Show my WeChat ClawBot binding status",
+      "Send a WeChat notification with this task's progress",
+      "Ask me on WeChat before running a high-risk step"
+    ],
+    "brandColor": "#07C160",
+    "logo": "./assets/logo.svg",
+    "screenshots": []
+  }
+}

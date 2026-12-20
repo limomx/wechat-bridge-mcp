@@ -1,0 +1,12 @@
+{
+  "name": "wechat-bridge-mcp",
+  "description": "WeChat Bridge 插件目录（Git 仓库直接分发）",
+  "plugins": [
+    {
+      "name": "wechat-bridge",
+      "description": "微信进度通知与远程确认桥接器：任务里程碑自动推送微信，高危操作在微信里拍板。",
+      "source": ".",
+      "version": "0.1.0"
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 # WeChat Bridge (`wechat-bridge-mcp`)
 
+[![npm version](https://img.shields.io/npm/v/wechat-bridge-mcp.svg)](https://www.npmjs.com/package/wechat-bridge-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/wechat-bridge-mcp.svg)](https://www.npmjs.com/package/wechat-bridge-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
+
 面向 **Trae / Google Antigravity / Cursor / Claude Code** 等本地 AI Coding Agent 的**零依赖微信进度通知与远程确认（审批）桥接器**。
 
 基于微信官方 ClawBot（iLink Bot）协议，纯 Node.js（`>= 20`）原生实现，**0 第三方 npm 依赖、0 中转服务器（凭据仅保存在你本机权限 `0600` 文件中）**。
@@ -66,6 +71,46 @@ agy plugin install https://github.com/limomx/wechat-bridge-mcp
 #### C. 在 Cursor / Claude Code 中使用
 
 在 `.cursor/mcp.json` 或 `~/.claude.json` 的 `mcpServers` 中添加同样的 `npx -y wechat-bridge-mcp mcp` 配置即可。
+
+#### D. 在 OpenAI Codex 中使用
+
+本仓库提供了 Codex 插件清单 [`.codex-plugin/plugin.json`](./.codex-plugin/plugin.json)、共享 MCP 配置 [`.mcp.json`](./.mcp.json) 与仓库级插件目录 [`.agents/plugins/marketplace.json`](./.agents/plugins/marketplace.json)，因此整个仓库可以直接作为 Codex 的 Git 插件市场：
+
+```bash
+# 把本仓库加为 Codex 插件市场，之后在 /plugins 中安装 wechat-bridge
+codex plugin marketplace add limomx/wechat-bridge-mcp
+# 只想拉取市场清单时可用稀疏检出
+codex plugin marketplace add limomx/wechat-bridge-mcp --sparse .agents/plugins
+```
+
+也可以只在 `~/.codex/config.toml` 中手动加入 MCP：
+
+```toml
+[mcp_servers.wechat-bridge]
+command = "npx"
+args = ["-y", "wechat-bridge-mcp", "mcp"]
+```
+
+#### E. 在 WorkBuddy 中使用
+
+仓库内已包含两个清单，分别对应两种分发方式：
+
+- **插件（本地 / 团队）**：[`.codebuddy-plugin/plugin.json`](./.codebuddy-plugin/plugin.json) + [`.mcp.json`](./.mcp.json)。把本仓库目录作为插件目录加载（CodeBuddy / WorkBuddy Code 支持 `--plugin-dir`），或在 WorkBuddy 的插件市场添加本仓库为 Git 市场。
+- **连接器（官方 Connector 市场）**：[`connector-meta.json`](./connector-meta.json)，配合 `.mcp.json`、`skills/` 与 `assets/logo.svg` 打包后提交 WorkBuddy 开放平台审核。
+
+手动接入只需在 `~/.workbuddy/mcp.json`（或 WorkBuddy 的 MCP 设置）中加入：
+
+```json
+{
+  "mcpServers": {
+    "wechat-bridge": { "type": "stdio", "command": "npx", "args": ["-y", "wechat-bridge-mcp", "mcp"] }
+  }
+}
+```
+
+#### F. 在 Qoder / Qoder CN 中使用
+
+仓库内已按 Qoder 插件规范提供 [`.qoder-plugin/plugin.json`](./.qoder-plugin/plugin.json)（含 `skills/wechat-setup` 技能）与 [`.mcp.json`](./.mcp.json) 声明，可直接把仓库根目录打成 ZIP 后在 Qoder 扩展市场提审；本地使用只需在 `~/.qoder-cn/mcp.json` 的 `mcpServers` 中加入与上方相同的 `npx -y wechat-bridge-mcp mcp` 配置。
 
 ---
 
