@@ -1,4 +1,4 @@
-MIT License
+Custom License (MIT-based with Platform Restriction)
 
 Copyright (c) 2026 limomx
 
@@ -9,8 +9,23 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice, this permission notice, and the Additional
+Restriction below shall be included in all copies or substantial portions of
+the Software.
+
+ADDITIONAL RESTRICTION — NO CLAUDE / ANTHROPIC AUTHORIZATION:
+Notwithstanding the permissions granted above, this Software is NOT licensed
+for use with, integration into, or distribution alongside Anthropic's Claude
+products (including but not limited to Claude Desktop, Claude Code, and
+Anthropic official client ecosystems). The author does not provide support,
+compatibility guarantees, or usage authorization for Claude due to
+Anthropic's restrictive policies toward users in China.
+
+附加限制条款（不支持且不授权用于 Claude）：
+尽管有上述许可条款，本软件明确不授权用于 Anthropic 旗下 Claude 系列产品
+（包括但不限于 Claude Desktop、Claude Code 及其官方客户端生态）的接入、
+集成或分发。鉴于 Anthropic 对中国用户的长期不友好限制政策，作者不为 Claude
+提供任何官方支持、兼容性保障或使用授权。
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

@@ -43,6 +43,56 @@ export function formatNotifyText({ title, message, project, status = "info" }) {
   return message ? `${header}\n\n${message}` : header;
 }
 
+export async function syncWechatHeartbeat({ timeoutMs = 2500 } = {}) {
+  const acct = resolveActiveAccount();
+  if (!acct) {
+    return { ok: false, skipped: true, reason: "not_bound" };
+  }
+  if (!acct.canReceiveReplies || acct.source !== "independent") {
+    return { ok: false, skipped: true, reason: "readonly_account" };
+  }
+
+  let sync = loadSyncState();
+  const prevContextToken = sync.contextToken || "";
+  const prevBuf = sync.getUpdatesBuf || "";
+
+  const updates = await getUpdates({
+    baseUrl: acct.baseUrl,
+    token: acct.token,
+    getUpdatesBuf: prevBuf,
+    timeoutMs,
+  });
+
+  const patch = {};
+  if (updates.get_updates_buf && updates.get_updates_buf !== prevBuf) {
+    patch.getUpdatesBuf = updates.get_updates_buf;
+  }
+
+  let latestContextToken = "";
+  const msgs = Array.isArray(updates.msgs) ? updates.msgs : [];
+  for (const m of msgs) {
+    if (m?.message_type !== 1) continue;
+    if (m?.from_user_id && acct.userId && m.from_user_id !== acct.userId) continue;
+    if (m?.context_token) {
+      latestContextToken = m.context_token;
+    }
+  }
+  if (latestContextToken) {
+    patch.contextToken = latestContextToken;
+  }
+
+  // 即使没有新消息，也写入同步时间，记录本次心跳正常
+  sync = saveSyncState(patch);
+  return {
+    ok: true,
+    accountId: acct.accountId,
+    syncedMessages: msgs.length,
+    contextTokenRefreshed: Boolean(latestContextToken && latestContextToken !== prevContextToken),
+    hasCachedContextToken: Boolean(sync.contextToken),
+    lastSyncAt: sync.updatedAt,
+  };
+}
+
 export async function notifyWechat({ title, message, project, status = "info" }) {
   const acct = resolveActiveAccount();
   if (!acct) {
@@ -50,15 +100,50 @@ export async function notifyWechat({ title, message, project, status = "info" })
       "尚未绑定微信 ClawBot。请先调用 wechat_bind_start（或运行 npx wechat-bridge-mcp login）扫码绑定。"
     );
   }
-  const sync = acct.source === "independent" ? loadSyncState() : null;
+
+  let sync = acct.source === "independent" ? loadSyncState() : null;
+  if (acct.source === "independent" && !sync?.contextToken) {
+    try {
+      await syncWechatHeartbeat({ timeoutMs: 2500 });
+      sync = loadSyncState();
+    } catch {
+      // 忽略预同步错误，后续发送逻辑会统一处理
+    }
+  }
+
   const text = formatNotifyText({ title, message, project, status });
-  const res = await sendTextMessage({
-    baseUrl: acct.baseUrl,
-    token: acct.token,
-    toUserId: acct.userId,
-    text,
-    contextToken: sync?.contextToken || undefined,
-  });
+  let res;
+  try {
+    res = await sendTextMessage({
+      baseUrl: acct.baseUrl,
+      token: acct.token,
+      toUserId: acct.userId,
+      text,
+      contextToken: sync?.contextToken || undefined,
+    });
+  } catch (firstErr) {
+    // 若发送失败（常见如 contextToken 过期导致 ret=-2），尝试同步一次最新上下文并重试
+    if (acct.source === "independent") {
+      try {
+        await syncWechatHeartbeat({ timeoutMs: 3000 });
+        sync = loadSyncState();
+        res = await sendTextMessage({
+          baseUrl: acct.baseUrl,
+          token: acct.token,
+          toUserId: acct.userId,
+          text,
+          contextToken: sync?.contextToken || undefined,
+        });
+      } catch (retryErr) {
+        throw new Error(
+          `${retryErr?.message || firstErr?.message}（已尝试自动刷新会话仍失败，请先在微信给 Bot 发一句 hi 或重新扫码绑定）`
+        );
+      }
+    } else {
+      throw firstErr;
+    }
+  }
+
   return {
     ok: true,
     mode: acct.source,

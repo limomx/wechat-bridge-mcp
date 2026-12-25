@@ -8,10 +8,11 @@ import {
   unbindIndependent,
   waitIndependentBind,
 } from "./service.mjs";
+import { PKG_NAME, PKG_VERSION } from "./version.mjs";
 
 const SERVER_INFO = {
-  name: "wechat-bridge-mcp",
-  version: "0.1.0",
+  name: PKG_NAME,
+  version: PKG_VERSION,
 };
 
 const TOOLS = [

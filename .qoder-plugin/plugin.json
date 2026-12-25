@@ -1,6 +1,6 @@
 {
   "name": "wechat-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "WeChat Bridge",
   "description": "向微信推送任务进度与完工通知，并在微信里远程确认高危操作；凭据仅保存在本机。",
   "author": {

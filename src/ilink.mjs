@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
+import { PKG_VERSION } from "./version.mjs";
 
 export const DEFAULT_BASE_URL = "https://ilinkai.weixin.qq.com";
 export const DEFAULT_BOT_TYPE = "3";
 
-const CHANNEL_VERSION = "0.1.0";
+const CHANNEL_VERSION = PKG_VERSION;
 
 function normalizeBaseUrl(baseUrl) {
   const raw = (baseUrl || DEFAULT_BASE_URL).trim();

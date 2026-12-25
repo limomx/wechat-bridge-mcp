@@ -1,6 +1,6 @@
 {
   "name": "wechat-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Send proactive WeChat notifications when a coding task reaches a milestone, and receive live two-way WeChat approvals before high-risk operations.",
   "author": {
     "name": "limomx",

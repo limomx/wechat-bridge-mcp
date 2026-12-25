@@ -6,7 +6,7 @@
   "description_zh": "把编码任务的里程碑进度主动推送到你的微信，并在微信里完成高危操作的远程确认。",
   "description_en": "Push coding-task milestones to your own WeChat and approve high-risk steps remotely.",
   "source": "wechat-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "examples_zh": [
     "把这次重构的进度汇报发到我微信",
     "发布生产前先在微信里问我一句",

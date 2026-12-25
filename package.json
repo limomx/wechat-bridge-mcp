@@ -1,6 +1,6 @@
 {
   "name": "wechat-bridge-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency WeChat ClawBot MCP server & AI Coding Agent plugin for proactive progress notifications (wechat_notify) and two-way remote approvals (wechat_ask).",
   "type": "module",
   "main": "./src/service.mjs",
@@ -21,12 +21,14 @@
     ".qoder-plugin/",
     "connector-meta.json",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
     "mcp": "node ./src/mcp-server.mjs",
     "login": "node ./src/cli.mjs login",
     "status": "node ./src/cli.mjs status",
+    "heartbeat": "node ./src/cli.mjs heartbeat",
     "test": "node --test ./test/*.test.mjs"
   },
   "keywords": [
@@ -38,7 +40,7 @@
     "trae",
     "antigravity",
     "cursor",
-    "claude-code",
+    "codex",
     "notification"
   ],
   "author": {
@@ -56,5 +58,5 @@
   "engines": {
     "node": ">=20.0.0"
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

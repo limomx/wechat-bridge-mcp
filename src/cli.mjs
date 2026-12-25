@@ -1,9 +1,15 @@
 #!/usr/bin/env node
 import {
+  getHeartbeatStatus,
+  installHeartbeat,
+  uninstallHeartbeat,
+} from "./heartbeat.mjs";
+import {
   askWechat,
   getBridgeStatus,
   notifyWechat,
   startIndependentBind,
+  syncWechatHeartbeat,
   unbindIndependent,
   waitFirstActivation,
   waitIndependentBind,
@@ -20,6 +26,7 @@ function usage() {
   wechat-bridge-mcp notify "<标题>" "<内容>" [项目名] [success|info|warning|error]
   wechat-bridge-mcp ask "<需要确认的问题>" [超时秒数]
   wechat-bridge-mcp activate [超时秒数]             监听微信首条消息（如 hi）完成首次激活
+  wechat-bridge-mcp heartbeat [install|uninstall|status]  静默保活心跳（或安装/卸载 macOS 定时心跳）
   wechat-bridge-mcp unbind                         解绑本地保存的微信机器人凭据
   wechat-bridge-mcp mcp                            以 MCP stdio 模式启动（供 IDE / Agent 调用）
 
@@ -105,6 +112,25 @@ async function main() {
       timeoutSeconds: Number(timeoutStr) || 180,
     });
     console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (cmd === "heartbeat") {
+    const [sub, arg] = rest;
+    if (sub === "install") {
+      console.log(JSON.stringify(installHeartbeat({ intervalHours: arg }), null, 2));
+      return;
+    }
+    if (sub === "uninstall") {
+      console.log(JSON.stringify(uninstallHeartbeat(), null, 2));
+      return;
+    }
+    if (sub === "status") {
+      console.log(JSON.stringify(getHeartbeatStatus(), null, 2));
+      return;
+    }
+    const res = await syncWechatHeartbeat({ timeoutMs: 3000 });
+    console.log(JSON.stringify({ at: new Date().toISOString(), ...res }));
     return;
   }
 
