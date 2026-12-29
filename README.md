@@ -1,5 +1,7 @@
 # wechat-bridge-mcp
 
+**简体中文** | [English](./README.en.md)
+
 [![CI](https://github.com/limomx/wechat-bridge-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/limomx/wechat-bridge-mcp/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/wechat-bridge-mcp.svg)](https://www.npmjs.com/package/wechat-bridge-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/wechat-bridge-mcp.svg)](https://www.npmjs.com/package/wechat-bridge-mcp)
@@ -23,7 +25,7 @@
 npx -y wechat-bridge-mcp login
 ```
 
-1. 使用手机微信扫描终端二维码（或打开 `~/.trae-wechat-bridge/bind-qrcode.svg`）并确认绑定。
+1. 使用手机微信扫描终端二维码（或打开 `~/.trae-wechat-bridge/bind-qrcode.png` / `bind-qrcode.svg`）并确认绑定。
 2. 在微信打开新绑定的「微信 ClawBot」对话窗，发送一句 `hi` 完成首次会话激活。
 
 > 单个微信号同时只能绑定 1 个 ClawBot。若主号已绑定 Trae 原生「TRAE宝」，建议使用副号扫码以物理隔离。
@@ -88,8 +90,9 @@ npx -y wechat-bridge-mcp heartbeat install 6
 | `wechat_status` | 查看绑定与 `context_token` 激活状态 | — |
 | `wechat_notify` | 主动推送通知（失败时自动刷新上下文重试） | `title`, `message`, `project?`, `status?` |
 | `wechat_ask` | 发送问题并阻塞等待微信回复 | `question`, `title?`, `project?`, `timeoutSeconds?` |
-| `wechat_bind_start` | 生成扫码绑定二维码（终端 + SVG） | — |
+| `wechat_bind_start` | 生成扫码绑定二维码（直接返回高清 PNG 图片 + 本地 PNG/SVG 文件） | — |
 | `wechat_bind_wait` | 轮询扫码结果并保存凭据 | `qrcode?`, `timeoutSeconds?`, `waitForActivationSeconds?` |
+| `wechat_heartbeat` | 对话内查看/一键安装/卸载 macOS 定时保活心跳或立即静默同步 | `action?`, `intervalHours?` |
 | `wechat_unbind` | 清除本地保存的凭据 | — |
 
 ## CLI 用法

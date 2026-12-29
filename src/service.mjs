@@ -6,7 +6,7 @@ import {
   pollQrStatus,
   sendTextMessage,
 } from "./ilink.mjs";
-import { renderQrSvg, renderQrTerminal } from "./qrcode.mjs";
+import { renderQrPng, renderQrSvg, renderQrTerminal } from "./qrcode.mjs";
 import {
   clearIndependentAccount,
   describeAccountSafe,
@@ -14,6 +14,7 @@ import {
   resolveActiveAccount,
   saveIndependentAccount,
   saveSyncState,
+  writeQrPngFile,
   writeQrSvgFile,
 } from "./store.mjs";
 
@@ -24,15 +25,103 @@ const STATUS_ICON = {
   error: "❌",
 };
 
+export const MAX_MESSAGE_CHARS = 1800;
+export const MAX_MESSAGE_CHUNKS = 5;
+
+const TRUNCATION_NOTICE = "\n\n…（内容过长，已自动截断）";
+
 const pendingQrSessions = new Map();
+
+function safeSliceByCodeUnits(str, maxLen) {
+  if (str.length <= maxLen) return str;
+  let end = maxLen;
+  const code = str.charCodeAt(end - 1);
+  // 避免在 UTF-16 高代理项处截断，破坏 emoji 等字符
+  if (code >= 0xd800 && code <= 0xdbff && end > 1) {
+    end -= 1;
+  }
+  return str.slice(0, end);
+}
+
+/**
+ * 将超长文本安全拆分为多段，避免触发微信单条文本上限或截断 emoji
+ */
+export function splitMessageChunks(
+  text,
+  { maxChars = MAX_MESSAGE_CHARS, maxChunks = MAX_MESSAGE_CHUNKS } = {}
+) {
+  const str = String(text ?? "");
+  const limit = Math.max(64, Number(maxChars) || MAX_MESSAGE_CHARS);
+  const chunkCap = Math.max(1, Number(maxChunks) || MAX_MESSAGE_CHUNKS);
+
+  if (str.length <= limit) {
+    return [str];
+  }
+
+  // 为分页前缀 "[1/5]\n" 预留安全余量
+  const headerReserve = chunkCap > 1 ? 12 : 0;
+  const bodyLimit = Math.max(32, limit - headerReserve);
+
+  const rawChunks = [];
+  let cursor = 0;
+  let truncated = false;
+
+  while (cursor < str.length) {
+    if (rawChunks.length === chunkCap) {
+      truncated = true;
+      break;
+    }
+
+    const remaining = str.length - cursor;
+    if (remaining <= bodyLimit) {
+      rawChunks.push(str.slice(cursor));
+      cursor = str.length;
+      break;
+    }
+
+    let slice = safeSliceByCodeUnits(str.slice(cursor, cursor + bodyLimit + 1), bodyLimit);
+    const minBreak = Math.floor(bodyLimit * 0.5);
+    const newlineIdx = slice.lastIndexOf("\n");
+    if (newlineIdx >= minBreak) {
+      slice = slice.slice(0, newlineIdx);
+      cursor += slice.length + 1;
+    } else {
+      cursor += slice.length;
+    }
+    rawChunks.push(slice);
+  }
+
+  if (truncated && rawChunks.length > 0) {
+    const lastIdx = rawChunks.length - 1;
+    const allowedLast = Math.max(0, bodyLimit - TRUNCATION_NOTICE.length);
+    rawChunks[lastIdx] = `${safeSliceByCodeUnits(rawChunks[lastIdx], allowedLast)}${TRUNCATION_NOTICE}`;
+  }
+
+  if (rawChunks.length <= 1) {
+    return rawChunks;
+  }
+
+  const total = rawChunks.length;
+  return rawChunks.map((chunk, i) => `[${i + 1}/${total}]\n${chunk}`);
+}
 
 export function getBridgeStatus() {
   const acct = resolveActiveAccount();
   const sync = loadSyncState();
+  const contextTokenUpdatedAt = sync.contextTokenUpdatedAt || null;
+  let contextTokenAgeHours = null;
+  if (sync.contextToken && contextTokenUpdatedAt) {
+    const elapsedMs = Date.now() - Date.parse(contextTokenUpdatedAt);
+    if (Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+      contextTokenAgeHours = Math.round((elapsedMs / 3600000) * 10) / 10;
+    }
+  }
   return {
     ...describeAccountSafe(acct),
     activated: Boolean(sync.contextToken),
     hasCachedContextToken: Boolean(sync.contextToken),
+    contextTokenUpdatedAt,
+    contextTokenAgeHours,
     lastSyncAt: sync.updatedAt,
   };
 }
@@ -41,6 +130,59 @@ export function formatNotifyText({ title, message, project, status = "info" }) {
   const icon = STATUS_ICON[status] || STATUS_ICON.info;
   const header = project ? `${icon} [${project}] ${title}` : `${icon} ${title}`;
   return message ? `${header}\n\n${message}` : header;
+}
+
+async function sendSingleMessageWithRetry({ acct, text, sync }) {
+  let curSync = sync;
+  try {
+    const res = await sendTextMessage({
+      baseUrl: acct.baseUrl,
+      token: acct.token,
+      toUserId: acct.userId,
+      text,
+      contextToken: curSync?.contextToken || undefined,
+    });
+    return { res, sync: curSync };
+  } catch (firstErr) {
+    // 若发送失败（常见如 contextToken 过期导致 ret=-2），尝试同步一次最新上下文并重试
+    if (acct.source !== "independent") {
+      throw firstErr;
+    }
+    try {
+      await syncWechatHeartbeat({ timeoutMs: 3000 });
+      curSync = loadSyncState();
+      const res = await sendTextMessage({
+        baseUrl: acct.baseUrl,
+        token: acct.token,
+        toUserId: acct.userId,
+        text,
+        contextToken: curSync?.contextToken || undefined,
+      });
+      return { res, sync: curSync };
+    } catch (retryErr) {
+      throw new Error(
+        `${retryErr?.message || firstErr?.message}（已尝试自动刷新会话仍失败，请先在微信给 Bot 发一句 hi 或重新扫码绑定）`
+      );
+    }
+  }
+}
+
+async function sendTextWithProtection({ acct, text, sync }) {
+  const chunks = splitMessageChunks(text);
+  let curSync = sync;
+  let lastRes = null;
+
+  for (const chunk of chunks) {
+    const out = await sendSingleMessageWithRetry({ acct, text: chunk, sync: curSync });
+    lastRes = out.res;
+    curSync = out.sync;
+  }
+
+  return {
+    res: lastRes,
+    chunksSent: chunks.length,
+    sync: curSync,
+  };
 }
 
 export async function syncWechatHeartbeat({ timeoutMs = 2500 } = {}) {
@@ -112,37 +254,12 @@ export async function notifyWechat({ title, message, project, status = "info" })
   }
 
   const text = formatNotifyText({ title, message, project, status });
-  let res;
-  try {
-    res = await sendTextMessage({
-      baseUrl: acct.baseUrl,
-      token: acct.token,
-      toUserId: acct.userId,
-      text,
-      contextToken: sync?.contextToken || undefined,
-    });
-  } catch (firstErr) {
-    // 若发送失败（常见如 contextToken 过期导致 ret=-2），尝试同步一次最新上下文并重试
-    if (acct.source === "independent") {
-      try {
-        await syncWechatHeartbeat({ timeoutMs: 3000 });
-        sync = loadSyncState();
-        res = await sendTextMessage({
-          baseUrl: acct.baseUrl,
-          token: acct.token,
-          toUserId: acct.userId,
-          text,
-          contextToken: sync?.contextToken || undefined,
-        });
-      } catch (retryErr) {
-        throw new Error(
-          `${retryErr?.message || firstErr?.message}（已尝试自动刷新会话仍失败，请先在微信给 Bot 发一句 hi 或重新扫码绑定）`
-        );
-      }
-    } else {
-      throw firstErr;
-    }
-  }
+  const { res, chunksSent, sync: latestSync } = await sendTextWithProtection({
+    acct,
+    text,
+    sync,
+  });
+  sync = latestSync;
 
   return {
     ok: true,
@@ -150,6 +267,7 @@ export async function notifyWechat({ title, message, project, status = "info" })
     activated: Boolean(sync?.contextToken),
     messageId: res.messageId,
     clientId: res.clientId,
+    ...(chunksSent > 1 ? { chunksSent } : {}),
     sentText: text,
     ...(acct.source === "independent" && !sync?.contextToken
       ? {
@@ -178,16 +296,13 @@ export async function askWechat({
 
   let sync = loadSyncState();
 
-  // 首次无游标时先快进一次，避免误消费历史积压消息
-  if (!sync.getUpdatesBuf) {
-    const init = await getUpdates({
-      baseUrl: acct.baseUrl,
-      token: acct.token,
-      getUpdatesBuf: "",
-      timeoutMs: 3000,
-    });
-    if (init.get_updates_buf) {
-      sync = saveSyncState({ getUpdatesBuf: init.get_updates_buf });
+  // 首次无游标或尚未缓存 contextToken 时先快进一次，避免误消费历史积压消息并顺带刷新上下文
+  if (!sync.getUpdatesBuf || !sync.contextToken) {
+    try {
+      await syncWechatHeartbeat({ timeoutMs: 3000 });
+      sync = loadSyncState();
+    } catch {
+      // 忽略预同步异常，后续发送阶段会统一处理与重试
     }
   }
 
@@ -198,13 +313,12 @@ export async function askWechat({
     message: `${question}\n\n（请直接在微信回复，最长等待 ${timeoutSeconds} 秒）`,
   });
 
-  const sent = await sendTextMessage({
-    baseUrl: acct.baseUrl,
-    token: acct.token,
-    toUserId: acct.userId,
+  const { res: sent, sync: latestSync } = await sendTextWithProtection({
+    acct,
     text: promptText,
-    contextToken: sync.contextToken || undefined,
+    sync,
   });
+  sync = latestSync;
 
   const deadline = Date.now() + Math.max(15, Number(timeoutSeconds) || 180) * 1000;
   let buf = sync.getUpdatesBuf || "";
@@ -259,12 +373,16 @@ export async function startIndependentBind({ baseUrl = DEFAULT_BASE_URL, botType
     throw new Error("获取微信 ClawBot 登录二维码失败（未返回有效 qrcode）。");
   }
   const qrSvgPath = writeQrSvgFile(renderQrSvg(qr.qrcodeUrl));
+  const qrPngBuffer = renderQrPng(qr.qrcodeUrl);
+  const qrPngPath = writeQrPngFile(qrPngBuffer);
+  const qrPngBase64 = qrPngBuffer.toString("base64");
   const qrTerminal = renderQrTerminal(qr.qrcodeUrl);
 
   pendingQrSessions.set(qr.qrcode, {
     qrcode: qr.qrcode,
     qrcodeUrl: qr.qrcodeUrl,
     qrSvgPath,
+    qrPngPath,
     baseUrl: qr.baseUrl,
     createdAt: Date.now(),
   });
@@ -272,10 +390,12 @@ export async function startIndependentBind({ baseUrl = DEFAULT_BASE_URL, botType
   return {
     qrcode: qr.qrcode,
     qrcodeUrl: qr.qrcodeUrl,
+    qrPngPath,
+    qrPngBase64,
     qrSvgPath,
     qrTerminal,
     baseUrl: qr.baseUrl,
-    hint: "请用微信扫描 qrSvgPath 图片（或终端二维码）并确认绑定，然后调用 wechat_bind_wait 等待绑定完成。绑定后记得在微信给机器人发一句 hi 完成首次激活！",
+    hint: "请直接用微信扫描上方二维码图片（或打开 qrPngPath / qrSvgPath）并确认绑定，然后调用 wechat_bind_wait 等待绑定完成。绑定后记得在微信给机器人发一句 hi 完成首次激活！",
   };
 }
 

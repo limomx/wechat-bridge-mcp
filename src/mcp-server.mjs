@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import {
+  getHeartbeatStatus,
+  installHeartbeat,
+  uninstallHeartbeat,
+} from "./heartbeat.mjs";
+import {
   askWechat,
   getBridgeStatus,
   notifyWechat,
   startIndependentBind,
+  syncWechatHeartbeat,
   unbindIndependent,
   waitIndependentBind,
 } from "./service.mjs";
@@ -86,7 +92,7 @@ const TOOLS = [
   {
     name: "wechat_bind_start",
     description:
-      "生成独立微信 ClawBot 扫码绑定二维码（同时返回终端字符二维码、本地 SVG 矢量二维码文件路径 qrSvgPath 与原始链接）。",
+      "生成独立微信 ClawBot 扫码绑定二维码（直接返回可扫描的高清 PNG 二维码图片，同时提供本地 qrPngPath / qrSvgPath 文件路径与原始链接）。",
     inputSchema: {
       type: "object",
       properties: {},
@@ -125,6 +131,27 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "wechat_heartbeat",
+    description:
+      "管理微信 ClawBot 静默保活心跳：支持查看状态（status）、一键安装 macOS launchd 定时心跳（install，默认每 6 小时）、卸载定时心跳（uninstall）或立即静默同步一次上下文（sync）。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["status", "install", "uninstall", "sync"],
+          description:
+            "操作类型：status（查看定时心跳状态）、install（安装 macOS 定时心跳）、uninstall（卸载定时心跳）、sync（立即静默同步一次），默认 status",
+        },
+        intervalHours: {
+          type: "number",
+          description: "仅 action=install 时生效：心跳间隔小时数（1–24，默认 6）",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 function sendJson(obj) {
@@ -153,6 +180,19 @@ async function handleToolCall(name, args = {}) {
       return await waitIndependentBind(args);
     case "wechat_unbind":
       return unbindIndependent();
+    case "wechat_heartbeat": {
+      const action = args?.action || "status";
+      if (action === "install") {
+        return installHeartbeat({ intervalHours: args?.intervalHours });
+      }
+      if (action === "uninstall") {
+        return uninstallHeartbeat();
+      }
+      if (action === "sync") {
+        return await syncWechatHeartbeat({ timeoutMs: 3000 });
+      }
+      return getHeartbeatStatus();
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -190,8 +230,20 @@ async function handleRequest(msg) {
       const toolArgs = params?.arguments || {};
       try {
         const data = await handleToolCall(toolName, toolArgs);
+        const content = [];
+        let payload = data;
+        if (toolName === "wechat_bind_start" && data?.qrPngBase64) {
+          const { qrPngBase64, ...rest } = data;
+          content.push({
+            type: "image",
+            data: qrPngBase64,
+            mimeType: "image/png",
+          });
+          payload = rest;
+        }
+        content.push({ type: "text", text: JSON.stringify(payload, null, 2) });
         sendResult(id, {
-          content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+          content,
           isError: false,
         });
       } catch (err) {

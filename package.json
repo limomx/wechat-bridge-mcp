@@ -1,6 +1,6 @@
 {
   "name": "wechat-bridge-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Zero-dependency WeChat ClawBot MCP server & AI Coding Agent plugin for proactive progress notifications (wechat_notify) and two-way remote approvals (wechat_ask).",
   "type": "module",
   "main": "./src/service.mjs",
@@ -21,6 +21,7 @@
     ".qoder-plugin/",
     "connector-meta.json",
     "README.md",
+    "README.en.md",
     "CHANGELOG.md",
     "LICENSE"
   ],

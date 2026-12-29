@@ -4,9 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveStateDir } from "./store.mjs";
+import { PKG_NAME } from "./version.mjs";
 
 export const DEFAULT_HEARTBEAT_LABEL = "com.wechat-bridge-mcp.heartbeat";
 export const DEFAULT_HEARTBEAT_HOURS = 6;
+export const DEFAULT_HEARTBEAT_LOG_MAX_LINES = 500;
+export const DEFAULT_HEARTBEAT_LOG_MAX_BYTES = 256 * 1024;
 
 function escapeXml(str) {
   return String(str)
@@ -17,6 +20,74 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
+export function isEphemeralNpxPath(filePath) {
+  const normalized = String(filePath || "").replace(/\\/g, "/");
+  return normalized.includes("/_npx/");
+}
+
+function resolveNpxPath(nodePath, explicitNpxPath) {
+  if (explicitNpxPath) return explicitNpxPath;
+  if (nodePath) {
+    const sibling = path.join(path.dirname(nodePath), "npx");
+    if (fs.existsSync(sibling)) return sibling;
+  }
+  if (fs.existsSync("/opt/homebrew/bin/npx")) return "/opt/homebrew/bin/npx";
+  if (fs.existsSync("/usr/local/bin/npx")) return "/usr/local/bin/npx";
+  return "npx";
+}
+
+function buildLaunchdPath(nodePath) {
+  const parts = [];
+  if (nodePath) {
+    const dir = path.dirname(nodePath);
+    if (dir && dir !== ".") parts.push(dir);
+  }
+  for (const p of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]) {
+    if (!parts.includes(p)) parts.push(p);
+  }
+  return parts.join(":");
+}
+
+export function resolveHeartbeatProgramArgs({
+  nodePath = process.execPath,
+  cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "cli.mjs"),
+  npxPath,
+  pkgName = PKG_NAME,
+} = {}) {
+  if (isEphemeralNpxPath(cliPath)) {
+    return [resolveNpxPath(nodePath, npxPath), "-y", pkgName, "heartbeat"];
+  }
+  return [nodePath, cliPath, "heartbeat"];
+}
+
+export function trimHeartbeatLog(
+  logPath,
+  {
+    maxLines = DEFAULT_HEARTBEAT_LOG_MAX_LINES,
+    maxBytes = DEFAULT_HEARTBEAT_LOG_MAX_BYTES,
+  } = {}
+) {
+  if (!logPath || !fs.existsSync(logPath)) {
+    return { trimmed: false, exists: false };
+  }
+  const stat = fs.statSync(logPath);
+  const raw = fs.readFileSync(logPath, "utf-8");
+  const lines = raw.split(/\r?\n/).filter((l) => l.length > 0);
+  if (stat.size <= maxBytes && lines.length <= maxLines) {
+    return { trimmed: false, exists: true, lines: lines.length };
+  }
+
+  let kept = lines.slice(-Math.max(1, maxLines));
+  let content = kept.join("\n") + "\n";
+  while (Buffer.byteLength(content, "utf-8") > maxBytes && kept.length > 1) {
+    kept = kept.slice(Math.ceil(kept.length / 4));
+    content = kept.join("\n") + "\n";
+  }
+
+  fs.writeFileSync(logPath, content, { encoding: "utf-8", mode: 0o600 });
+  return { trimmed: true, exists: true, lines: kept.length };
+}
+
 export function getHeartbeatPlistPath(label = DEFAULT_HEARTBEAT_LABEL) {
   return path.join(os.homedir(), "Library", "LaunchAgents", `${label}.plist`);
 }
@@ -25,12 +96,19 @@ export function renderLaunchdPlist({
   label = DEFAULT_HEARTBEAT_LABEL,
   nodePath = process.execPath,
   cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "cli.mjs"),
+  npxPath,
+  pkgName = PKG_NAME,
   intervalSeconds = DEFAULT_HEARTBEAT_HOURS * 3600,
   logPath = path.join(resolveStateDir(), "heartbeat.log"),
   stateDir = process.env.WECHAT_BRIDGE_DIR || "",
 } = {}) {
+  const programArgs = resolveHeartbeatProgramArgs({ nodePath, cliPath, npxPath, pkgName });
+  const programArgsXml = programArgs
+    .map((arg) => `    <string>${escapeXml(arg)}</string>`)
+    .join("\n");
+
   const envEntries = [
-    `    <key>PATH</key>\n    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>`,
+    `    <key>PATH</key>\n    <string>${escapeXml(buildLaunchdPath(nodePath))}</string>`,
   ];
   if (stateDir) {
     envEntries.push(
@@ -46,9 +124,7 @@ export function renderLaunchdPlist({
   <string>${escapeXml(label)}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${escapeXml(nodePath)}</string>
-    <string>${escapeXml(cliPath)}</string>
-    <string>heartbeat</string>
+${programArgsXml}
   </array>
   <key>StartInterval</key>
   <integer>${Math.max(300, Math.round(Number(intervalSeconds) || DEFAULT_HEARTBEAT_HOURS * 3600))}</integer>
@@ -94,7 +170,10 @@ export function installHeartbeat({ intervalHours = DEFAULT_HEARTBEAT_HOURS } = {
     }
   }
 
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "cli.mjs");
+  const usedNpxFallback = isEphemeralNpxPath(cliPath);
   const xml = renderLaunchdPlist({
+    cliPath,
     intervalSeconds: hours * 3600,
     logPath,
   });
@@ -105,6 +184,7 @@ export function installHeartbeat({ intervalHours = DEFAULT_HEARTBEAT_HOURS } = {
     ok: true,
     label: DEFAULT_HEARTBEAT_LABEL,
     intervalHours: hours,
+    usedNpxFallback,
     plistPath,
     logPath,
   };

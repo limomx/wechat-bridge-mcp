@@ -23,6 +23,10 @@ export function qrSvgFilePath() {
   return path.join(resolveStateDir(), "bind-qrcode.svg");
 }
 
+export function qrPngFilePath() {
+  return path.join(resolveStateDir(), "bind-qrcode.png");
+}
+
 function ensureStateDir() {
   fs.mkdirSync(resolveStateDir(), { recursive: true, mode: 0o700 });
 }
@@ -51,6 +55,13 @@ export function writeQrSvgFile(svgContent) {
   return filePath;
 }
 
+export function writeQrPngFile(pngBuffer) {
+  ensureStateDir();
+  const filePath = qrPngFilePath();
+  fs.writeFileSync(filePath, pngBuffer, { mode: 0o600 });
+  return filePath;
+}
+
 /**
  * 保存独立扫码绑定的 ClawBot 账号（自动重置旧会话游标）
  */
@@ -72,22 +83,38 @@ export function saveIndependentAccount({ accountId, token, userId, baseUrl }) {
 }
 
 export function clearIndependentAccount() {
-  for (const p of [accountFilePath(), syncFilePath(), qrSvgFilePath()]) {
+  for (const p of [accountFilePath(), syncFilePath(), qrSvgFilePath(), qrPngFilePath()]) {
     if (fs.existsSync(p)) fs.unlinkSync(p);
   }
 }
 
 export function loadSyncState() {
-  return readJsonSafe(syncFilePath()) || {
-    getUpdatesBuf: "",
-    contextToken: "",
-    updatedAt: null,
+  const data = readJsonSafe(syncFilePath());
+  if (!data) {
+    return {
+      getUpdatesBuf: "",
+      contextToken: "",
+      contextTokenUpdatedAt: null,
+      updatedAt: null,
+    };
+  }
+  return {
+    getUpdatesBuf: data.getUpdatesBuf || "",
+    contextToken: data.contextToken || "",
+    contextTokenUpdatedAt: data.contextTokenUpdatedAt ?? null,
+    updatedAt: data.updatedAt ?? null,
   };
 }
 
-export function saveSyncState(patch) {
+export function saveSyncState(patch = {}) {
   const cur = loadSyncState();
-  const next = { ...cur, ...patch, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const next = { ...cur, ...patch, updatedAt: now };
+  if (patch.contextToken) {
+    next.contextTokenUpdatedAt = now;
+  } else if (next.contextTokenUpdatedAt === undefined) {
+    next.contextTokenUpdatedAt = null;
+  }
   writeJsonSecure(syncFilePath(), next);
   return next;
 }

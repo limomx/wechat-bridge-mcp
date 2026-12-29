@@ -1,7 +1,9 @@
 #!/usr/bin/env node
+import path from "node:path";
 import {
   getHeartbeatStatus,
   installHeartbeat,
+  trimHeartbeatLog,
   uninstallHeartbeat,
 } from "./heartbeat.mjs";
 import {
@@ -14,6 +16,7 @@ import {
   waitFirstActivation,
   waitIndependentBind,
 } from "./service.mjs";
+import { resolveStateDir } from "./store.mjs";
 
 const [, , cmd, ...rest] = process.argv;
 
@@ -131,6 +134,11 @@ async function main() {
     }
     const res = await syncWechatHeartbeat({ timeoutMs: 3000 });
     console.log(JSON.stringify({ at: new Date().toISOString(), ...res }));
+    try {
+      trimHeartbeatLog(path.join(resolveStateDir(), "heartbeat.log"));
+    } catch {
+      // 忽略日志裁剪异常，避免影响心跳本身
+    }
     return;
   }
 

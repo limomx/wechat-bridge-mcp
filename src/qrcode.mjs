@@ -1,6 +1,8 @@
+import zlib from "node:zlib";
+
 /**
  * 零依赖 QR Code 编码器（Byte 模式，ECC-L，Version 1..10，支持最长 271 字节 UTF-8 URL）
- * 输出终端半块字符二维码（▀ ▄ █）与独立矢量 SVG 字符串。
+ * 输出终端半块字符二维码（▀ ▄ █）、独立矢量 SVG 与标准 PNG Buffer。
  */
 
 // Version 1..10 在 ECC Level L 下的参数：[总码字数, ECC 码字数/块, Group1 块数, Group1 数据码字/块, Group2 块数, Group2 数据码字/块]
@@ -395,4 +397,79 @@ export function renderQrSvg(text, { scale = 8, border = 4 } = {}) {
     `<path d="${rects.join("")}" fill="#111111"/>`,
     `</svg>`,
   ].join("");
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function makePngChunk(type, data) {
+  const typeBuf = Buffer.from(type, "ascii");
+  const lenBuf = Buffer.alloc(4);
+  lenBuf.writeUInt32BE(data.length, 0);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+  return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
+}
+
+/**
+ * 零依赖渲染标准 8-bit 灰度 PNG Buffer（白底深灰码，可直接作为 MCP image 内容块返回）
+ */
+export function renderQrPng(text, { scale = 8, border = 4 } = {}) {
+  const { size, modules } = encodeQrMatrix(text);
+  const s = Math.max(1, Math.round(Number(scale) || 8));
+  const b = Math.max(0, Math.round(Number(border) || 4));
+  const fullModules = size + b * 2;
+  const dim = fullModules * s;
+
+  // 每行：1 字节 filter(0) + dim 字节灰度像素
+  const stride = 1 + dim;
+  const raw = Buffer.alloc(stride * dim, 0xff);
+
+  for (let y = 0; y < dim; y++) {
+    const rowOffset = y * stride;
+    raw[rowOffset] = 0; // Filter type 0 (None)
+    const mr = Math.floor(y / s) - b;
+    if (mr < 0 || mr >= size) continue;
+    for (let mc = 0; mc < size; mc++) {
+      if (modules[mr][mc] !== 1) continue;
+      const xStart = (mc + b) * s;
+      raw.fill(0x11, rowOffset + 1 + xStart, rowOffset + 1 + xStart + s);
+    }
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(dim, 0);
+  ihdr.writeUInt32BE(dim, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 0; // color type: grayscale
+  ihdr[10] = 0; // compression: deflate
+  ihdr[11] = 0; // filter: adaptive
+  ihdr[12] = 0; // interlace: none
+
+  const idat = zlib.deflateSync(raw, { level: 9 });
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    makePngChunk("IHDR", ihdr),
+    makePngChunk("IDAT", idat),
+    makePngChunk("IEND", Buffer.alloc(0)),
+  ]);
 }
